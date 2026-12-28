@@ -1,3 +1,4 @@
+import '@fontsource-variable/inter';
 import './styles/style.css';
 import { setupPersistence } from './firebase/persistence';
 import { initExercises } from './firebase/exercises';
