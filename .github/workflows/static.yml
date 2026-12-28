@@ -1,27 +1,44 @@
-name: Deploy GitHub Page
+name: Build & Deploy GitHub Pages
 
 on:
   push:
-    branches:
-      - main  # Altere para master se for a sua branch principal
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write # necessário para o deploy publicar na branch gh-pages
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout 
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v4
 
-      # Etapa 1: Renomear o arquivo HTML para index.html, garantindo que o GitHub Pages o reconheça como página inicial.
-      - name: Rename HTML file for GitHub Pages
-        run: mv EnglishClasses.html index.html
-      
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build # roda typecheck + vite build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  deploy:
+    # só publica quando o push é na main (PRs apenas validam o build)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./ # A pasta raiz do repositório
-          keep_files: false # Não manter arquivos antigos
-          destination_dir: .
+          publish_dir: ./dist

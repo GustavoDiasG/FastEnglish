@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 @charset "utf-8";
 
 body {
@@ -23,7 +27,7 @@ body {
 }
 
 .tab-content {
-    padding-top: 1.5rem;
+    padding-top: 1rem;
 }
 
 /* Fallback for hidden class if Tailwind fails */
@@ -101,9 +105,9 @@ iframe {
     /* Espaço abaixo do iframe */
     /* padding: 15px; */
     /* Opcional: adiciona uma borda com espaçamento */
-    width: 500px;
+    width: 560px;
     /* Ocupa a largura total */
-    height: 281px;
+    height: 315px;
     /* Altura definida */
     border-radius: 10px;
 }
@@ -111,7 +115,7 @@ iframe {
 .container-iframes iframe {
     flex-grow: 1;
     /* O iframe cresce para ocupar espaço, mas pode ter um max-width */
-    max-width: 50%;
+    max-width: 80%;
     /* Limita a largura do iframe */
     width: 100%;
     /* Garante que ocupe espaço */
@@ -121,17 +125,23 @@ iframe {
 }
 
 .video-container-flex {
-  display: flex;
-  align-items: center; /* Alinha verticalmente */
-  gap: 20px; /* Espaçamento entre título e iframe */
-  flex-wrap: wrap; /* Permite quebrar linha em telas pequenas */
+    display: flex;
+    align-items: center;
+    /* Alinha verticalmente */
+    gap: 20px;
+    /* Espaçamento entre título e iframe */
+    flex-wrap: wrap;
+    /* Permite quebrar linha em telas pequenas */
 }
+
 .video-container-flex h2 {
-  flex-shrink: 0; /* Impede que o título encolha */
-  min-width: 150px; /* Largura mínima para o título */
+    flex-shrink: 0;
+    /* Impede que o título encolha */
+    min-width: 150px;
+    /* Largura mínima para o título */
 }
+
 .video-container-flex iframe {
-  flex-grow: 1; /* Iframe ocupa o espaço restante */
+    flex-grow: 1;
+    /* Iframe ocupa o espaço restante */
 }
-
-
