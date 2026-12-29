@@ -1,7 +1,12 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './app';
-import { debounce } from '../utils/debounce';
+import { getActiveUid } from './activeUser';
+import { registerFlusher } from './pendingSaves';
 import { updateSaveStatus } from './saveStatus';
+import { debounce } from '../utils/debounce';
+import { requireElement } from '../utils/dom';
+
+const SAVE_DELAY_MS = 1000;
 
 interface TextDoc {
   content?: string;
@@ -10,77 +15,70 @@ interface TextDoc {
 interface BoundField {
   docKey: string;
   element: HTMLTextAreaElement;
+  /** Conta cujo texto está carregado no campo; enquanto for diferente da ativa, não grava. */
   loadedForUid: string | null;
+  cancelPendingSave: () => void;
 }
 
-const boundFields: BoundField[] = [];
-let activeUid: string | null = null;
+const fields: BoundField[] = [];
 
 /**
- * Registra um <textarea> para sincronização com o Firestore do usuário autenticado.
- * O listener de digitação é adicionado uma única vez.
+ * Liga um <textarea> ao Firestore da conta ativa.
+ * O listener de digitação é adicionado uma única vez; os dados chegam em loadTextareasForUser.
  */
 export function registerPersistentTextarea(docKey: string, elementId: string): void {
-  const element = document.getElementById(elementId);
-  if (!(element instanceof HTMLTextAreaElement)) return;
+  const element = requireElement(elementId, HTMLTextAreaElement);
+  element.disabled = true; // bloqueado até um usuário entrar e o texto salvo carregar
 
-  const field: BoundField = { docKey, element, loadedForUid: null };
-  boundFields.push(field);
-
-  // Inicia bloqueado até que um usuário faça login e seus dados carreguem
-  element.disabled = true;
-
-  const debouncedSave = debounce(async (uid: string, content: string) => {
+  const save = debounce(async (uid: string, content: string) => {
     try {
-      const ref = doc(db, 'users', uid, 'data', docKey);
-      await setDoc(ref, { content }, { merge: true });
+      await setDoc(doc(db, 'users', uid, 'data', docKey), { content }, { merge: true });
       updateSaveStatus('saved');
     } catch (e) {
       console.error(`Error saving ${docKey}:`, e);
       updateSaveStatus('error');
     }
-  }, 1000);
+  }, SAVE_DELAY_MS);
+
+  const field: BoundField = { docKey, element, loadedForUid: null, cancelPendingSave: save.cancel };
+  fields.push(field);
+  registerFlusher(save.flush);
 
   element.addEventListener('input', () => {
-    if (!activeUid || field.loadedForUid !== activeUid) {
+    const uid = getActiveUid();
+    if (!uid || field.loadedForUid !== uid) {
       updateSaveStatus('error');
       return;
     }
     updateSaveStatus('saving');
-    debouncedSave(activeUid, element.value);
+    save(uid, element.value);
   });
 }
 
-/**
- * Atualiza o usuário ativo das áreas de texto (carrega dados no login ou limpa no logout).
- */
-export async function syncTextareasForUser(uid: string | null): Promise<void> {
-  activeUid = uid;
+async function loadField(field: BoundField, uid: string | null): Promise<void> {
+  field.loadedForUid = null;
+  field.element.disabled = true;
 
   if (!uid) {
-    for (const field of boundFields) {
-      field.loadedForUid = null;
-      field.element.value = '';
-      field.element.disabled = true;
-    }
+    field.cancelPendingSave(); // sem login não há para onde enviar
+    field.element.value = '';
     return;
   }
 
-  await Promise.all(
-    boundFields.map(async (field) => {
-      field.element.disabled = true;
-      field.loadedForUid = null;
-      try {
-        const ref = doc(db, 'users', uid, 'data', field.docKey);
-        const snap = await getDoc(ref);
-        if (activeUid !== uid) return;
-        field.element.value = snap.exists() ? ((snap.data() as TextDoc).content ?? '') : '';
-        field.loadedForUid = uid;
-        field.element.disabled = false;
-      } catch (e) {
-        console.error(`Error loading ${field.docKey}:`, e);
-        updateSaveStatus('error');
-      }
-    }),
-  );
+  try {
+    const snapshot = await getDoc(doc(db, 'users', uid, 'data', field.docKey));
+    if (getActiveUid() !== uid) return; // a conta já mudou durante a espera
+
+    field.element.value = snapshot.exists() ? ((snapshot.data() as TextDoc).content ?? '') : '';
+    field.loadedForUid = uid;
+    field.element.disabled = false;
+  } catch (e) {
+    console.error(`Error loading ${field.docKey}:`, e);
+    updateSaveStatus('loadError'); // o campo continua bloqueado para não sobrescrever o texto salvo
+  }
+}
+
+/** Carrega os textos da conta `uid` (ou bloqueia e limpa os campos quando `uid` é null). */
+export async function loadTextareasForUser(uid: string | null): Promise<void> {
+  await Promise.all(fields.map((field) => loadField(field, uid)));
 }

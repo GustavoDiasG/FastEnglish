@@ -1,23 +1,28 @@
-export type SaveStatus = 'saving' | 'saved' | 'error';
+export type SaveStatus = 'saving' | 'saved' | 'error' | 'loadError';
+
+const LABELS: Record<SaveStatus, string> = {
+  saving: 'Salvando...',
+  saved: 'Salvo',
+  error: 'Erro ao salvar',
+  loadError: 'Erro ao carregar seus dados',
+};
+
+const HIDE_AFTER_SAVED_MS = 10_000;
+
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function updateSaveStatus(status: SaveStatus): void {
-  const el = document.getElementById('save-status');
+  const indicator = document.getElementById('save-status');
   const text = document.getElementById('save-status-text');
-  if (!el || !text) return;
+  if (!indicator || !text) return;
 
-  el.className = 'visible'; // sempre visível enquanto há interação
+  clearTimeout(hideTimer);
+  text.textContent = LABELS[status];
 
-  if (status === 'saving') {
-    el.classList.add('saving');
-    text.textContent = 'Saving...';
-  } else if (status === 'saved') {
-    el.classList.add('saved');
-    text.textContent = 'Saved';
-    // some após 10 segundos
-    setTimeout(() => {
-      if (text.textContent === 'Saved') el.classList.remove('visible');
-    }, 10_000);
-  } else {
-    text.textContent = 'Error saving';
+  indicator.className = 'visible'; // permanece visível enquanto há interação
+  if (status === 'saving' || status === 'saved') indicator.classList.add(status);
+
+  if (status === 'saved') {
+    hideTimer = setTimeout(() => indicator.classList.remove('visible'), HIDE_AFTER_SAVED_MS);
   }
 }

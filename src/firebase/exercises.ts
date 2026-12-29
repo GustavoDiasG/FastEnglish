@@ -1,116 +1,142 @@
-import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, writeBatch, type QuerySnapshot } from 'firebase/firestore';
 import { db } from './app';
-import { debounce } from '../utils/debounce';
+import { getActiveUid } from './activeUser';
+import { registerFlusher } from './pendingSaves';
 import { updateSaveStatus } from './saveStatus';
+import { debounce } from '../utils/debounce';
 
 /** { [índice do campo]: texto digitado } */
 type Answers = Record<string, string>;
+/** { [id do exercício]: respostas } */
+type AnswersByExercise = Record<string, Answers>;
 
-let activeUid: string | null = null;
+const SAVE_DELAY_MS = 1500;
+
+/** Respostas salvas da conta aberta. Também servem para preencher abas carregadas depois. */
+let savedAnswers: AnswersByExercise = {};
+let inputsEnabled = false;
+
+/** Alterações digitadas e ainda não gravadas, e a conta a quem elas pertencem. */
+let pending: AnswersByExercise = {};
+let pendingUid: string | null = null;
+
 let listenerRegistered = false;
 
-// Alterações aguardando gravação: { exerciseId: { inputIndex: valor } }
-const pending: Record<string, Answers> = {};
+function readAnswers(snapshot: QuerySnapshot): AnswersByExercise {
+  const result: AnswersByExercise = {};
+  snapshot.forEach((exerciseDoc) => {
+    const answers = exerciseDoc.data().answers as Answers | undefined;
+    if (answers) result[exerciseDoc.id] = answers;
+  });
+  return result;
+}
 
-function setInputsDisabled(disabled: boolean, clearValues = false): void {
-  document.querySelectorAll<HTMLInputElement>('.exercise-input').forEach((input) => {
-    input.disabled = disabled;
-    if (clearValues) input.value = '';
+/**
+ * Preenche (e libera ou bloqueia) os campos de exercício dentro de `root`.
+ * Chamada ao trocar de conta e sempre que uma aba com exercícios termina de carregar.
+ */
+export function refreshExerciseInputs(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLInputElement>('.exercise-input').forEach((input) => {
+    const { exerciseId, inputIndex } = input.dataset;
+    const saved = exerciseId && inputIndex !== undefined ? savedAnswers[exerciseId]?.[inputIndex] : undefined;
+    input.disabled = !inputsEnabled;
+    input.value = saved ?? '';
   });
 }
 
-async function commitPendingForUid(uid: string | null): Promise<void> {
-  if (!uid) return;
+function discardPending(): void {
+  saveDebounced.cancel();
+  pending = {};
+  pendingUid = null;
+}
+
+/** Devolve à fila o que não foi gravado, para tentar de novo no próximo envio. */
+function requeue(uid: string, failed: AnswersByExercise): void {
+  if (pendingUid && pendingUid !== uid) return; // já há edições de outra conta: não misturar
+  pendingUid = uid;
+  for (const [exerciseId, answers] of Object.entries(failed)) {
+    pending[exerciseId] = { ...answers, ...pending[exerciseId] };
+  }
+}
+
+async function commitPending(): Promise<void> {
+  const uid = pendingUid;
+  const changes = pending;
+  pending = {};
+  pendingUid = null;
+  if (!uid || Object.keys(changes).length === 0) return;
 
   const exercisesCol = collection(db, 'users', uid, 'exercises');
   const batch = writeBatch(db);
-  let hasUpdates = false;
-
-  for (const [exerciseId, updates] of Object.entries(pending)) {
-    if (Object.keys(updates).length === 0) continue;
-    batch.set(doc(exercisesCol, exerciseId), { answers: updates }, { merge: true });
-    hasUpdates = true;
+  for (const [exerciseId, answers] of Object.entries(changes)) {
+    // merge: true preserva as respostas já salvas dos outros campos do exercício
+    batch.set(doc(exercisesCol, exerciseId), { answers }, { merge: true });
   }
 
-  const snapshotOfPending = structuredClone(pending);
-  for (const key of Object.keys(pending)) delete pending[key];
-
-  if (!hasUpdates) return;
   try {
     await batch.commit();
     updateSaveStatus('saved');
   } catch (e) {
     console.error('Error saving exercises:', e);
-    if (activeUid === uid) {
-      for (const [id, updates] of Object.entries(snapshotOfPending)) {
-        pending[id] = { ...updates, ...pending[id] };
-      }
-    }
+    requeue(uid, changes);
     updateSaveStatus('error');
   }
 }
 
-const saveDebounced = debounce(() => {
-  void commitPendingForUid(activeUid);
-}, 1500);
+const saveDebounced = debounce(commitPending, SAVE_DELAY_MS);
+
+async function flushExercises(): Promise<void> {
+  saveDebounced.cancel();
+  await commitPending();
+}
+
+function queueChange(uid: string, exerciseId: string, inputIndex: string, value: string): void {
+  if (pendingUid && pendingUid !== uid) void commitPending(); // envia antes o que era da conta anterior
+  pendingUid = uid;
+  (pending[exerciseId] ??= {})[inputIndex] = value;
+  updateSaveStatus('saving');
+  saveDebounced();
+}
 
 export function initExercisesListener(): void {
   if (listenerRegistered) return;
   listenerRegistered = true;
+  registerFlusher(flushExercises);
 
-  // Inicia desabilitado até o login confirmar o usuário
-  setInputsDisabled(true);
+  // Delegação de eventos: um único listener cobre todos os campos, mesmo os de abas carregadas depois
+  document.body.addEventListener('input', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.matches('.exercise-input')) return;
 
-  // Delegação de eventos: um único listener cobre todos os campos de exercício
-  document.body.addEventListener('input', (e) => {
-    if (!activeUid) return;
-    const target = e.target;
-    if (!(target instanceof HTMLInputElement) || !target.matches('.exercise-input')) return;
+    const uid = getActiveUid();
+    const { exerciseId, inputIndex } = input.dataset;
+    if (!uid || !inputsEnabled || !exerciseId || inputIndex === undefined) return;
 
-    const { exerciseId, inputIndex } = target.dataset;
-    if (!exerciseId || inputIndex === undefined) return;
-
-    (pending[exerciseId] ??= {})[inputIndex] = target.value;
-    updateSaveStatus('saving');
-    saveDebounced();
+    queueChange(uid, exerciseId, inputIndex, input.value);
   });
 }
 
-export async function syncExercisesForUser(uid: string | null): Promise<void> {
-  // Garante que alterações pendentes da conta anterior (ex.: ao trocar de aluno no modo Admin) sejam salvas antes da troca
-  if (activeUid && activeUid !== uid && Object.keys(pending).length > 0) {
-    await commitPendingForUid(activeUid);
-  }
-  activeUid = uid;
-  for (const key of Object.keys(pending)) delete pending[key];
+/** Carrega as respostas da conta `uid` (ou bloqueia e limpa os campos quando `uid` é null). */
+export async function loadExercisesForUser(uid: string | null): Promise<void> {
+  savedAnswers = {};
+  inputsEnabled = false;
+  refreshExerciseInputs();
 
   if (!uid) {
-    setInputsDisabled(true, true);
+    discardPending(); // sem login não há para onde enviar
     return;
   }
 
-  setInputsDisabled(true, true);
-
   try {
-    const exercisesCol = collection(db, 'users', uid, 'exercises');
-    const snapshot = await getDocs(exercisesCol);
-    if (activeUid !== uid) return;
+    const snapshot = await getDocs(collection(db, 'users', uid, 'exercises'));
+    if (getActiveUid() !== uid) return; // a conta já mudou durante a espera
 
-    const allAnswers: Record<string, Answers | undefined> = {};
-    snapshot.forEach((d) => {
-      allAnswers[d.id] = d.data().answers as Answers | undefined;
-    });
-
-    document.querySelectorAll<HTMLInputElement>('.exercise-input').forEach((input) => {
-      input.disabled = false;
-      const { exerciseId, inputIndex } = input.dataset;
-      if (!exerciseId || inputIndex === undefined) return;
-      const value = allAnswers[exerciseId]?.[inputIndex];
-      if (value !== undefined) input.value = value;
-    });
+    savedAnswers = readAnswers(snapshot);
+    inputsEnabled = true;
+    refreshExerciseInputs();
   } catch (e) {
     console.error('Error loading exercises:', e);
-    setInputsDisabled(false);
-    updateSaveStatus('error');
+    // Os campos continuam bloqueados: digitar agora poderia sobrescrever respostas já salvas.
+    updateSaveStatus('loadError');
   }
 }
