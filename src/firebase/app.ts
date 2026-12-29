@@ -17,6 +17,3 @@ const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-
-// ID legado da Fase 1 (mantido apenas para permitir migração opcional dos dados antigos para a conta logada).
-export const LEGACY_USER_ID = 'aluno_fe_classes_global';

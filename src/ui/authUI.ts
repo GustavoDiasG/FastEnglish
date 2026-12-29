@@ -14,10 +14,8 @@ import {
   saveUserProfile,
   type StudentProfile,
 } from '../firebase/admin';
-import { importLegacyDataToUser } from '../firebase/migrateLegacy';
 import { syncExercisesForUser } from '../firebase/exercises';
 import { syncTextareasForUser } from '../firebase/persistence';
-import { updateSaveStatus } from '../firebase/saveStatus';
 
 type AuthMode = 'login' | 'register';
 
@@ -40,7 +38,6 @@ export function initAuthUI(): void {
 
   const openAuthBtn = document.getElementById('open-auth-btn');
   const logoutBtn = document.getElementById('logout-btn');
-  const importLegacyBtn = document.getElementById('import-legacy-btn') as HTMLButtonElement | null;
   const skipBtn = document.getElementById('auth-skip-btn');
   const closeBtn = document.getElementById('auth-close-btn');
 
@@ -325,40 +322,6 @@ export function initAuthUI(): void {
       await logoutUser();
     } catch (err) {
       console.error('Logout error:', err);
-    }
-  });
-
-  // Importação opcional dos dados legados para a conta atualmente selecionada
-  importLegacyBtn?.addEventListener('click', async () => {
-    const targetUid = inspectedUid ?? currentUser?.uid;
-    if (!targetUid) return;
-
-    const confirmed = window.confirm(
-      'Deseja importar as anotações, links e respostas de exercícios salvos antes da criação do login para a conta atualmente aberta?',
-    );
-    if (!confirmed) return;
-
-    importLegacyBtn.disabled = true;
-    const originalText = importLegacyBtn.textContent;
-    importLegacyBtn.textContent = 'Importando...';
-    updateSaveStatus('saving');
-
-    try {
-      const count = await importLegacyDataToUser(targetUid);
-      await switchInspectedAccount(targetUid);
-      updateSaveStatus('saved');
-      window.alert(
-        count > 0
-          ? `Importação concluída! ${count} bloco(s) de estudo foram sincronizados.`
-          : 'Nenhum dado antigo pendente foi encontrado para importar.',
-      );
-    } catch (err) {
-      console.error('Error importing legacy data:', err);
-      updateSaveStatus('error');
-      window.alert('Não foi possível importar os dados antigos. Verifique as permissões do Firestore.');
-    } finally {
-      importLegacyBtn.disabled = false;
-      importLegacyBtn.textContent = originalText;
     }
   });
 
