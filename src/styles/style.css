@@ -517,23 +517,6 @@ textarea:disabled {
 /* =========================================
    Vídeos / Iframes (Aba Links)
    ========================================= */
-.chart-container {
-    position: relative;
-    width: 100%;
-    max-width: 600px;
-    margin-left: auto;
-    margin-right: auto;
-    height: 350px;
-    max-height: 400px;
-}
-
-@media (max-width: 768px) {
-    .chart-container {
-        height: 300px;
-        max-height: 350px;
-    }
-}
-
 iframe {
     width: 560px;
     height: 315px;

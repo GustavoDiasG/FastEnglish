@@ -11,7 +11,6 @@ const firebaseConfig = {
   storageBucket: 'fe-classes.firebasestorage.app',
   messagingSenderId: '935342192138',
   appId: '1:935342192138:web:fd01edfb42cb812ff091f3',
-  measurementId: 'G-7C3LWVYKL2',
 };
 
 export const app = initializeApp(firebaseConfig);
