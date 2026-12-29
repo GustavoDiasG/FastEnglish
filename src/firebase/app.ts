@@ -1,8 +1,9 @@
 import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 // Estas chaves são públicas por design no Firebase Web.
-// A proteção dos dados vem das Regras de Segurança do Firestore (e do login, na fase 2).
+// A proteção dos dados por aluno vem do Firebase Authentication + Regras de Segurança (firestore.rules).
 const firebaseConfig = {
   apiKey: 'AIzaSyAEab4hyNrsX-VOvl9M_egOpBe7C5l19tI',
   authDomain: 'fe-classes.firebaseapp.com',
@@ -14,7 +15,8 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// ID fixo (temporário): na fase 2 será substituído pelo uid do usuário logado.
-export const USER_ID = 'aluno_fe_classes_global';
+// ID legado da Fase 1 (mantido apenas para permitir migração opcional dos dados antigos para a conta logada).
+export const LEGACY_USER_ID = 'aluno_fe_classes_global';

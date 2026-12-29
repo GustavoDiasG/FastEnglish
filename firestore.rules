@@ -1,0 +1,46 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Verifica se o usuário autenticado é o Professor / Admin:
+    // 1) Pelo e-mail configurado (ex: admin@fastenglish.com — adicione outros e-mails na lista se quiser)
+    // 2) Ou pelo campo `role == 'admin'` no documento `users/{uid}` no Firestore
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.email in [
+          'admin@fastenglish.com',
+          'gustavo_gonzaga28@hotmail.com'
+        ] ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    // Perfil raiz de cada usuário (`users/{userId}`):
+    // - O próprio aluno pode ler/atualizar seu perfil (sem se auto-promover a admin caso não seja)
+    // - O Admin pode listar e acessar todos os perfis de alunos
+    match /users/{userId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow write: if isAdmin() || (
+        request.auth != null &&
+        request.auth.uid == userId &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'student')
+      );
+    }
+
+    // Subcoleções de estudo (`data/notes`, `data/links`, `exercises/{exId}`):
+    // - Cada aluno acessa os próprios dados; o Admin pode visualizar e editar os dados de qualquer aluno
+    match /users/{userId}/{document=**} {
+      allow read, write: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
+    // Perfil legado da Fase 1: leitura liberada para migração, escrita liberada para o Admin
+    match /users/aluno_fe_classes_global/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+  }
+}

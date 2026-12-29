@@ -14,11 +14,177 @@
         <span id="save-status-text">Saved</span>
     </div>
 
+    <!-- Modal de Autenticação Firebase -->
+    <div id="auth-modal" class="auth-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+        <div class="auth-card">
+            <div class="hero-accent-bar"></div>
+            <div class="p-7 space-y-5">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                            ⚽ Área do Aluno
+                        </span>
+                        <h2 id="auth-modal-title" class="mt-2 text-2xl font-extrabold text-stone-900">
+                            Sincronize seus Estudos
+                        </h2>
+                        <p class="mt-1 text-sm text-stone-600">
+                            Entre para salvar suas respostas de exercícios, anotações de aula e links na sua conta pessoal.
+                        </p>
+                    </div>
+                    <button id="auth-close-btn" type="button" aria-label="Fechar janela de login"
+                        class="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Alternador Entrar / Criar Conta -->
+                <div class="auth-tabs">
+                    <button id="auth-tab-login" type="button" class="auth-tab-btn active">Entrar</button>
+                    <button id="auth-tab-register" type="button" class="auth-tab-btn">Criar Conta</button>
+                </div>
+
+                <div id="auth-feedback" class="hidden" role="alert"></div>
+
+                <form id="auth-form" class="space-y-3.5" novalidate>
+                    <div id="auth-name-group" class="hidden">
+                        <label for="auth-name" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                            Seu Nome
+                        </label>
+                        <input id="auth-name" type="text" autocomplete="name" placeholder="Ex: Gustavo Dias"
+                            class="auth-input">
+                    </div>
+
+                    <div>
+                        <label for="auth-email" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                            E-mail
+                        </label>
+                        <input id="auth-email" type="email" autocomplete="email" required placeholder="voce@exemplo.com"
+                            class="auth-input">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="auth-password" class="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+                                Senha
+                            </label>
+                            <button id="auth-reset-btn" type="button"
+                                class="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline">
+                                Esqueci minha senha
+                            </button>
+                        </div>
+                        <input id="auth-password" type="password" autocomplete="current-password" required
+                            placeholder="Mínimo de 6 caracteres" class="auth-input">
+                    </div>
+
+                    <button id="auth-submit-btn" type="submit" class="btn-primary w-full justify-center py-2.5">
+                        Entrar na minha conta
+                    </button>
+                </form>
+
+                <div class="relative flex items-center py-1">
+                    <div class="flex-grow border-t border-stone-200"></div>
+                    <span class="mx-3 shrink-0 text-xs font-medium uppercase tracking-wider text-stone-400">ou</span>
+                    <div class="flex-grow border-t border-stone-200"></div>
+                </div>
+
+                <button id="auth-google-btn" type="button" class="btn-google w-full">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.2.8 3.9 1.5l2.7-2.6C16.9 3 14.7 2 12 2 6.5 2 2 6.5 2 12s4.5 10 10 10c5.8 0 9.6-4.1 9.6-9.8 0-.7-.1-1.2-.2-1.8H12z" />
+                    </svg>
+                    <span>Continuar com Google</span>
+                </button>
+
+                <div class="pt-1 text-center">
+                    <button id="auth-skip-btn" type="button"
+                        class="text-xs font-medium text-stone-500 hover:text-stone-800 underline underline-offset-2">
+                        Explorar o plano e gramática sem login (somente leitura)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="container mx-auto p-4 md:p-8 max-w-7xl">
 
         <!-- Hero Header Card -->
         <header class="hero-card mb-8">
             <div class="hero-accent-bar"></div>
+
+            <!-- Barra de Sessão do Usuário (Firebase Auth) -->
+            <div id="auth-bar" class="border-b border-stone-200/80 bg-stone-50/80 px-8 py-3">
+                <!-- Estado Deslogado -->
+                <div id="auth-guest-bar" class="flex items-center justify-between gap-4">
+                    <p class="text-xs font-medium text-stone-600">
+                        🔒 <strong>Modo visitante:</strong> entre na sua conta para habilitar e salvar exercícios, anotações e links.
+                    </p>
+                    <button id="open-auth-btn" type="button" class="btn-auth-pill">
+                        <span>🔑</span>
+                        <span>Entrar / Criar Conta</span>
+                    </button>
+                </div>
+
+                <!-- Estado Logado -->
+                <div id="auth-user-bar" class="hidden space-y-2.5">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2.5">
+                            <span id="auth-user-avatar" class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white">
+                                👤
+                            </span>
+                            <div class="text-xs flex items-center flex-wrap gap-2">
+                                <span id="auth-user-label" class="font-bold text-stone-800"></span>
+                                <span id="admin-role-badge" class="hidden inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                                    👑 Admin / Professor
+                                </span>
+                                <span class="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                    ☁️ Sincronizado
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="import-legacy-btn" type="button"
+                                title="Copia anotações e exercícios salvos antes do sistema de login para a conta atualmente selecionada"
+                                class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-amber-500 hover:text-amber-800 transition">
+                                📥 Importar progresso anterior
+                            </button>
+                            <button id="logout-btn" type="button"
+                                class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition">
+                                Sair
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Painel Exclusivo do Admin: Seletor de Contas de Alunos -->
+                    <div id="admin-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 space-y-2">
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-amber-900">
+                                <span>🎓 Acessar conta do aluno:</span>
+                                <select id="admin-student-select" class="admin-select" aria-label="Selecionar conta de aluno">
+                                    <option value="">Minha própria conta (Admin)</option>
+                                </select>
+                                <button id="admin-refresh-btn" type="button"
+                                    title="Recarregar lista de alunos cadastrados"
+                                    class="rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition">
+                                    ↻ Atualizar alunos
+                                </button>
+                            </div>
+                            <span id="admin-students-count" class="text-[11px] font-medium text-amber-800"></span>
+                        </div>
+
+                        <!-- Aviso ativo quando o Admin está visualizando/editando outro aluno -->
+                        <div id="admin-viewing-banner" class="hidden flex items-center justify-between gap-3 rounded-lg bg-amber-200/70 border border-amber-300 px-3 py-1.5 text-xs text-amber-950">
+                            <span>
+                                👀 Visualizando e editando: <strong id="admin-viewing-name"></strong> (as alterações serão salvas na conta deste aluno)
+                            </span>
+                            <button id="admin-back-self-btn" type="button"
+                                class="shrink-0 font-bold underline hover:text-amber-800">
+                                Voltar à minha conta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="p-8 flex items-end justify-between gap-8">
                 <div class="space-y-4">
                     <div class="inline-flex items-center gap-2 rounded-full bg-amber-50 border border-amber-200/80 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-800">

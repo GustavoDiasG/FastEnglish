@@ -365,6 +365,135 @@ body {
     box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
 }
 
+.exercise-input:disabled,
+textarea:disabled {
+    background-color: #f5f5f4;
+    color: #a8a29e;
+    cursor: not-allowed;
+    opacity: 0.75;
+}
+
+/* =========================================
+   Modal e Barra de Autenticação (Firebase Auth)
+   ========================================= */
+.auth-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background-color: rgba(28, 25, 23, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 27rem;
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: 1.125rem;
+    box-shadow: 0 25px 50px -12px rgba(28, 25, 23, 0.28);
+    overflow: hidden;
+}
+
+.auth-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.25rem;
+    background-color: #f5f5f4;
+    border-radius: 0.625rem;
+}
+
+.auth-tab-btn {
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #57534e;
+    transition: all 0.15s ease;
+}
+
+.auth-tab-btn.active {
+    background-color: #ffffff;
+    color: #1c1917;
+    box-shadow: 0 1px 3px rgba(28, 25, 23, 0.1);
+}
+
+.auth-input {
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border: 1.5px solid #d6d3d1;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    color: #1c1917;
+    background-color: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-input:focus {
+    outline: none;
+    border-color: #d97706;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
+}
+
+.btn-google {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.65rem 1rem;
+    border-radius: 0.75rem;
+    border: 1.5px solid #d6d3d1;
+    background-color: #ffffff;
+    color: #292524;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+}
+
+.btn-google:hover:not(:disabled) {
+    background-color: #fafaf9;
+    border-color: #a8a29e;
+}
+
+.btn-auth-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 0.5rem;
+    background-color: #d97706;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: background-color 0.15s ease;
+}
+
+.btn-auth-pill:hover {
+    background-color: #b45309;
+}
+
+.admin-select {
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.5rem;
+    border: 1px solid #fcd34d;
+    background-color: #ffffff;
+    color: #1c1917;
+    font-size: 0.75rem;
+    font-weight: 600;
+    min-width: 240px;
+    cursor: pointer;
+}
+
+.admin-select:focus {
+    outline: none;
+    border-color: #d97706;
+    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
+}
+
 .answer-box {
     background-color: #fffbeb;
     padding: 0.85rem 1rem;

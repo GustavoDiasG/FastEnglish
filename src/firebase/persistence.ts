@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db, USER_ID } from './app';
+import { db } from './app';
 import { debounce } from '../utils/debounce';
 import { updateSaveStatus } from './saveStatus';
 
@@ -7,32 +7,32 @@ interface TextDoc {
   content?: string;
 }
 
+interface BoundField {
+  docKey: string;
+  element: HTMLTextAreaElement;
+  loadedForUid: string | null;
+}
+
+const boundFields: BoundField[] = [];
+let activeUid: string | null = null;
+
 /**
- * Liga um <textarea> ao Firestore: carrega o texto salvo e grava
- * automaticamente (com debounce) a cada alteração.
+ * Registra um <textarea> para sincronização com o Firestore do usuário autenticado.
+ * O listener de digitação é adicionado uma única vez.
  */
-export async function setupPersistence(docKey: string, elementId: string): Promise<void> {
+export function registerPersistentTextarea(docKey: string, elementId: string): void {
   const element = document.getElementById(elementId);
   if (!(element instanceof HTMLTextAreaElement)) return;
 
-  const ref = doc(db, 'users', USER_ID, 'data', docKey);
+  const field: BoundField = { docKey, element, loadedForUid: null };
+  boundFields.push(field);
 
-  // Bloqueia a digitação até o texto salvo carregar, para não sobrescrevê-lo.
+  // Inicia bloqueado até que um usuário faça login e seus dados carreguem
   element.disabled = true;
-  let loaded = false;
-  try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) element.value = (snap.data() as TextDoc).content ?? '';
-    loaded = true;
-  } catch (e) {
-    console.error(`Error loading ${docKey}:`, e);
-    updateSaveStatus('error');
-  } finally {
-    element.disabled = false;
-  }
 
-  const debouncedSave = debounce(async (content: string) => {
+  const debouncedSave = debounce(async (uid: string, content: string) => {
     try {
+      const ref = doc(db, 'users', uid, 'data', docKey);
       await setDoc(ref, { content }, { merge: true });
       updateSaveStatus('saved');
     } catch (e) {
@@ -42,12 +42,45 @@ export async function setupPersistence(docKey: string, elementId: string): Promi
   }, 1000);
 
   element.addEventListener('input', () => {
-    // Se o carregamento falhou, não grava: evita apagar o que já estava salvo.
-    if (!loaded) {
+    if (!activeUid || field.loadedForUid !== activeUid) {
       updateSaveStatus('error');
       return;
     }
     updateSaveStatus('saving');
-    debouncedSave(element.value);
+    debouncedSave(activeUid, element.value);
   });
+}
+
+/**
+ * Atualiza o usuário ativo das áreas de texto (carrega dados no login ou limpa no logout).
+ */
+export async function syncTextareasForUser(uid: string | null): Promise<void> {
+  activeUid = uid;
+
+  if (!uid) {
+    for (const field of boundFields) {
+      field.loadedForUid = null;
+      field.element.value = '';
+      field.element.disabled = true;
+    }
+    return;
+  }
+
+  await Promise.all(
+    boundFields.map(async (field) => {
+      field.element.disabled = true;
+      field.loadedForUid = null;
+      try {
+        const ref = doc(db, 'users', uid, 'data', field.docKey);
+        const snap = await getDoc(ref);
+        if (activeUid !== uid) return;
+        field.element.value = snap.exists() ? ((snap.data() as TextDoc).content ?? '') : '';
+        field.loadedForUid = uid;
+        field.element.disabled = false;
+      } catch (e) {
+        console.error(`Error loading ${field.docKey}:`, e);
+        updateSaveStatus('error');
+      }
+    }),
+  );
 }
