@@ -9,8 +9,9 @@ import {
   resetPassword,
 } from '../firebase/auth';
 import {
-  listAllUserProfiles,
-  syncUserProfileAndCheckAdmin,
+  isAdmin,
+  listStudentProfiles,
+  saveUserProfile,
   type StudentProfile,
 } from '../firebase/admin';
 import { importLegacyDataToUser } from '../firebase/migrateLegacy';
@@ -182,7 +183,7 @@ export function initAuthUI(): void {
 
     if (adminRefreshBtn) adminRefreshBtn.disabled = true;
     try {
-      cachedStudents = await listAllUserProfiles(currentUser.uid);
+      cachedStudents = await listStudentProfiles(currentUser.uid);
       const previousSelection = inspectedUid && inspectedUid !== currentUser.uid ? inspectedUid : '';
 
       adminSelect.innerHTML = '';
@@ -380,8 +381,12 @@ export function initAuthUI(): void {
     initialAuthChecked = true;
     closeModal();
 
-    // Registra/atualiza o perfil do usuário em `users/{uid}` e verifica se é Admin
-    isCurrentUserAdmin = await syncUserProfileAndCheckAdmin(user);
+    // Registra/atualiza o perfil do usuário em `users/{uid}` e verifica se é Admin (`admins/{uid}`)
+    await saveUserProfile(user).catch((err) => console.warn('Could not save user profile:', err));
+    isCurrentUserAdmin = await isAdmin(user.uid).catch((err) => {
+      console.error('Could not verify admin role:', err);
+      return false;
+    });
     renderUserHeader(user, isCurrentUserAdmin);
 
     await switchInspectedAccount(user.uid);
