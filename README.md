@@ -37,6 +37,13 @@ src/styles/             CSS global + Tailwind
   3. Firestore → Iniciar coleção `admins` → ID do documento = o UID (um campo qualquer, ex.: `ativo: true`).
   4. Recarregue o site: aparece o painel "Acessar conta do aluno".
 
+## Publicar o site (GitHub Pages)
+O `npm run dev` é só para desenvolver. Em produção não há servidor npm: a cada push na `main`,
+o GitHub Actions gera a pasta `dist/` e a envia para a branch `gh-pages`.
+
+Configuração única: Settings → Pages → *Deploy from a branch* → `gh-pages` / `(root)`.
+Não aponte o Pages para uma branch de código: o navegador não executa TypeScript sem o build.
+
 ## Publicar as regras do Firestore
 As regras do repositório (`firestore.rules`) só valem depois de publicadas:
 ```bash
